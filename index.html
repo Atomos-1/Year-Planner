@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Holiday & Events Year Planner</title>
+
+<!-- IBM Plex Sans Thai -->
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    /* Theme */
+    --primary:#84D6A4;
+    --primary-2:#EAF7ED;
+    --accent:#69C08F;
+    --accent-2:#2F9E69;
+    --text:#1F2A33;
+    --muted:#6B7A85;
+    --line:#E6EEF0;
+    --bg:#F6FAF7;
+
+    /* Layout */
+    --radius:16px;
+    --cols:37;
+    --colSize:36px;
+    --monthCol:64px;
+    --gap:2px;
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; font-family:"IBM Plex Sans Thai", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+    color:var(--text); background:var(--bg);
+  }
+
+  .app{ max-width:1200px; margin:20px auto; padding:16px; }
+
+  .topbar{
+    display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+    margin-bottom:12px;
+  }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .logo{
+    width:38px; height:38px; border-radius:12px; background:linear-gradient(145deg, var(--primary), var(--accent));
+    box-shadow:0 6px 18px rgba(41,151,107,.25);
+  }
+  .brand h1{ margin:0; font-size:18px; font-weight:700; letter-spacing:.2px; }
+  .controls{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .btn{
+    padding:10px 14px; border-radius:12px; border:1px solid var(--line); background:#fff; color:var(--text);
+    cursor:pointer; font-weight:600; transition:all .2s ease;
+  }
+  .btn.primary{ background:var(--primary); border-color:transparent; color:#0d3b2a }
+  .btn.ghost{ background:#fff }
+  .btn:hover{ opacity:.9 }
+  .btn:active{ transform:translateY(1px) }
+  .btn.small{ padding:8px 12px; }
+  .btn.danger{ background:#ffd1d1; }
+
+  .input{
+    height:40px; border:1px solid var(--line); border-radius:12px; background:#fff; padding:0 12px; min-width:200px;
+  }
+
+  /* Upcoming panel */
+  .upcomingPanel{ margin:8px 0 14px 0; background:#fff; border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+  .up-head{ background:var(--primary-2); padding:10px 12px; font-weight:800; color:#1e88a8; }
+  .up-list{ padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
+  .up-item{
+    border:1px solid var(--line); border-radius:12px; padding:10px 12px;
+    display:flex; gap:10px; align-items:flex-start; justify-content:space-between;
+    cursor:pointer;
+  }
+  .up-main{ display:flex; gap:10px; align-items:flex-start; }
+  .up-actions{ display:flex; gap:6px; align-items:center; }
+  .up-dot{ width:10px; height:10px; border-radius:50%; margin-top:6px; flex:0 0 10px; }
+  .up-meta{ display:flex; flex-direction:column; gap:2px; }
+  .up-title{ font-weight:700; }
+  .up-date{ color:var(--muted); font-size:12px; }
+
+  .legend{ display:flex; gap:8px; align-items:center; margin:10px 0 14px 0; color:var(--muted); font-size:12px; }
+  .legend .dot{ width:10px; height:10px; border-radius:50%; background:var(--accent) }
+  .legend .dot.holiday{ background:#FF9E9E }
+  .legend .dot.leave{ background:#FFD27A }
+  .legend .dot.meeting{ background:#69C08F }
+
+  .calendarWrap{ background:#fff; border-radius:var(--radius); border:1px solid var(--line); overflow:hidden; }
+
+  .monthHeader, .yearRow{
+    display:grid;
+    grid-template-columns: var(--monthCol) repeat(var(--cols), minmax(0,1fr));
+    gap: var(--gap);
+    padding:8px;
+  }
+  .monthHeader{
+    position:sticky; top:0; z-index:2; background:var(--primary-2);
+    border-bottom:1px solid var(--line); font-size:12px; font-weight:600; color:var(--muted);
+  }
+  .mh-label{ display:flex; align-items:center; justify-content:center; font-weight:700; color:#12704b; }
+  .mh-cell{ height:28px; display:flex; align-items:center; justify-content:center; border-radius:10px; user-select:none; }
+  .mh-cell.weekend{ background:rgba(105,192,143,.15) }
+
+  .yearRow{ align-items:stretch; border-bottom:1px solid var(--line); }
+  .yearRow:last-child{ border-bottom:none }
+  .monthLabel{ display:flex; align-items:center; justify-content:flex-start; padding-left:8px; font-weight:700; color:var(--accent-2); }
+
+  .dayCell{
+    height:var(--colSize); min-width:0;
+    border-radius:12px; border:1px solid #eef4f1; background:#FBFEFC;
+    display:flex; align-items:center; justify-content:center; position:relative;
+    font-size:12px; color:#2a3f34; cursor:pointer;
+    transition:border-color .15s ease, background .15s ease, box-shadow .15s ease;
+  }
+  .dayCell:hover{ border-color:var(--primary); box-shadow:0 4px 10px rgba(41,151,107,.08) }
+  .dayCell.blank{ background:transparent; border-color:transparent; cursor:default }
+  .dayCell.weekend{ background:#F3FBF6 }
+  .dayCell.today{ outline:2px solid var(--accent); outline-offset:0 }
+  .dayCell.hasEvent{ border-color:#bdeed3; }
+
+  /* Event bar overlay */
+  .eventBar{
+    position:absolute; inset:2px; border-radius:8px; display:flex; align-items:center; justify-content:center;
+    color:white; font-weight:700; font-size:10px; text-shadow:0 1px 2px rgba(0,0,0,.3);
+  }
+
+  /* Modal shared */
+  dialog{ border:none; border-radius:18px; padding:0; box-shadow:0 24px 60px rgba(0,0,0,.18); width:min(520px, 92vw); }
+  dialog::backdrop{ background:rgba(0,0,0,0.3) }
+  .modal{ padding:16px; background:#fff; border-radius:18px; }
+  .modal h3{ margin:0 0 8px 0 }
+
+  /* Event form */
+  .form{ display:grid; gap:10px; }
+  .form label{ font-size:12px; color:var(--muted); font-weight:500; margin-bottom:4px; }
+  .form input[type="text"], .form input[type="date"], .form select, .form textarea{
+    height:40px; border:1px solid var(--line); border-radius:12px; padding:0 12px; width:100%; font-size:14px;
+  }
+  .form textarea{ height:80px; padding:8px 12px; resize:vertical; }
+  .colorRow{ display:flex; gap:8px; align-items:center; }
+  .colorPick{ width:26px; height:26px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 2px var(--line) inset; cursor:pointer }
+  .colorPick.active{ box-shadow:0 0 0 2px var(--accent) inset }
+  .modalActions{ display:flex; justify-content:flex-end; gap:8px; margin-top:6px }
+  .row{ display:grid; gap:12px; }
+  .row.two{ grid-template-columns:1fr 1fr; }
+
+  /* Category dialog */
+  .catHead{ background:#e6f2ff; padding:12px 14px; font-weight:800; color:#2196f3; border-bottom:1px solid var(--line); border-radius:18px 18px 0 0; }
+  .catBody{ padding:12px 14px; display:flex; flex-direction:column; gap:8px; }
+  .catRow{ display:grid; grid-template-columns:1fr 80px 90px 36px; gap:8px; align-items:center; }
+  .catRow input[type="text"]{ height:40px; border:1px solid var(--line); border-radius:12px; padding:0 10px; }
+  .catColor{ height:40px; border:1px solid var(--line); border-radius:12px; padding:0 6px; display:flex; align-items:center; gap:8px; }
+  .catSwatch{ width:18px; height:18px; border-radius:50%; border:1px solid #d1d9de; }
+  .catFoot{ padding:12px 14px; display:flex; gap:8px; justify-content:flex-end; border-top:1px solid var(--line); }
+
+  /* Day events dialog */
+  .listCol{ display:flex; flex-direction:column; gap:8px; }
+  .listItem{ border:1px solid var(--line); border-radius:12px; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .listLeft{ display:flex; align-items:center; gap:10px; }
+  .sw{ width:12px; height:12px; border-radius:50%; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo"></div>
+      <h1>Year Planner — วันหยุด & Events</h1>
+    </div>
+    <div class="controls">
+      <button id="prevBtn" class="btn ghost">← ปีก่อน</button>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <input id="yearInput" class="input" type="number" style="width:110px" />
+        <button id="todayBtn" class="btn ghost">ปีปัจจุบัน</button>
+      </div>
+      <input id="searchInput" class="input" placeholder="ค้นหาชื่ออีเวนต์…" />
+      <button id="catBtn" class="btn ghost">หมวดหมู่</button>
+      <button id="addHolidayBtn" class="btn primary">+ เพิ่มอีเวนต์/วันหยุด</button>
+      <button id="nextBtn" class="btn ghost">ปีถัดไป →</button>
+    </div>
+  </div>
+
+  <!-- Upcoming -->
+  <div class="upcomingPanel">
+    <div class="up-head">งานที่กำลังจะมาถึง</div>
+    <div id="upcomingList" class="up-list">
+      <div style="color:var(--muted)">— ไม่มีงานในช่วงใกล้นี้ —</div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span class="dot holiday"></span> วันหยุด |
+    <span class="dot leave"></span> ลา |
+    <span class="dot meeting"></span> นัดหมาย/ประชุม
+  </div>
+
+  <div class="calendarWrap">
+    <div id="monthHeader" class="monthHeader"></div>
+    <div id="yearBody"></div>
+  </div>
+</div>
+
+<!-- Event Modal -->
+<dialog id="eventDialog">
+  <div class="modal">
+    <h3 id="dlgTitle">เพิ่มอีเวนต์</h3>
+    <form id="eventForm" class="form" method="dialog">
+      <input type="hidden" id="evtId" />
+      <input type="hidden" id="evtColor" />
+      <div class="row two">
+        <div>
+          <label>วันเริ่มต้น</label>
+          <input id="evtDateFrom" type="date" required />
+        </div>
+        <div>
+          <label>วันสิ้นสุด</label>
+          <input id="evtDateTo" type="date" required />
+        </div>
+      </div>
+      <div class="row two">
+        <div>
+          <label>ประเภท</label>
+          <select id="evtType"></select>
+        </div>
+        <div>
+          <label>หัวข้อ</label>
+          <input id="evtTitle" type="text" placeholder="เช่น วันหยุดบริษัท, ลาพักร้อน, นัดประชุม…" required />
+        </div>
+      </div>
+      <div>
+        <label>หมายเหตุ</label>
+        <textarea id="evtNotes" placeholder="รายละเอียดเพิ่มเติม..."></textarea>
+      </div>
+      <div>
+        <label>สีแสดงผล</label>
+        <div class="colorRow" id="colorRow"></div>
+      </div>
+      <div>
+        <label><input type="checkbox" id="evtExcludeWeekends" style="width:auto; height:auto;"> ไม่รวมวันหยุดสุดสัปดาห์</label>
+      </div>
+      <div class="modalActions">
+        <button class="btn ghost" id="deleteBtn" type="button" style="display:none;">ลบ</button>
+        <button class="btn ghost" type="button" onclick="document.getElementById('eventDialog').close()">ยกเลิก</button>
+        <button class="btn primary" id="saveBtn" type="submit">บันทึก</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- Category Modal -->
+<dialog id="catDialog">
+  <div style="border-radius:18px; overflow:hidden; background:#fff;">
+    <div class="catHead">หมวดหมู่</div>
+    <div id="catBody" class="catBody"></div>
+    <div class="catFoot">
+      <button id="catAddBtn" class="btn small">+ เพิ่ม</button>
+      <button id="catDoneBtn" class="btn primary small">เสร็จสิ้น</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Day Events (multi) Modal -->
+<dialog id="dayDialog">
+  <div class="modal">
+    <h3 id="dayTitle">รายการของวันนี้</h3>
+    <div id="dayList" class="listCol"></div>
+    <div class="modalActions">
+      <button class="btn ghost" type="button" onclick="document.getElementById('dayDialog').close()">ปิด</button>
+      <button class="btn primary" id="dayAddBtn" type="button">+ เพิ่มใหม่ในวันนี้</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(function(){
+  const state = {
+    year: new Date().getFullYear(),
+    cols: 37,
+    events: [],
+    colors: ['#FF9E9E','#FFD27A','#69C08F','#84D6A4','#6AC7E3','#B29BFE','#F6A6FF','#FFB6C1'],
+    categories: []
+  };
+
+  const $ = (s, p=document)=>p.querySelector(s);
+  const $$ = (s, p=document)=>Array.from(p.querySelectorAll(s));
+
+  const monthNames = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  const dayShort = ['จ','อ','พ','พฤ','ศ','ส','อา'];
+
+  const yearInput = $('#yearInput');
+  const yearBody = $('#yearBody');
+  const monthHeader = $('#monthHeader');
+  const dlg = $('#eventDialog');
+  const form = $('#eventForm');
+  const colorRow = $('#colorRow');
+  const deleteBtn = $('#deleteBtn');
+  const catDlg = $('#catDialog');
+  const catBody = $('#catBody');
+  const dayDlg = $('#dayDialog');
+  const dayList = $('#dayList');
+  let dayDlgDate = null;
+
+  // Utilities
+  const pad = n => n.toString().padStart(2, '0');
+  const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const monIdx = jsDay => (jsDay + 6) % 7;                // ให้ จันทร์เป็นคอลัมน์แรก
+  function daysInMonth(y,m){ return new Date(y, m+1, 0).getDate(); }
+  function firstDayOffset(y,m){ return monIdx(new Date(y,m,1).getDay()); }
+  function isWeekendIndex(colIdx){ const dow = colIdx % 7; return (dow === 5 || dow === 6); }
+  function isWeekendDate(dateStr){ const d = new Date(dateStr); return d.getDay()===0 || d.getDay()===6; }
+
+  const TH_MONTH = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  function formatThai(dStr){
+    const d = new Date(dStr); 
+    return `${d.getDate()} ${TH_MONTH[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  function uuid(){ 
+    return 'evt_' + Date.now() + '_' + Math.random().toString(36).slice(2,6); 
+  }
+
+  // Categories
+  function loadCategories(){
+    const raw = localStorage.getItem('yearPlannerCategories');
+    if(raw){
+      try {
+        state.categories = JSON.parse(raw);
+      } catch(e) {
+        console.error('Error parsing categories:', e);
+        initDefaultCategories();
+      }
+    } else {
+      initDefaultCategories();
+    }
+    renderTypeSelect();
+  }
+
+  function initDefaultCategories(){
+    state.categories = [
+      {key:'holiday', name:'วันหยุด', color:'#FF9E9E', visible:true},
+      {key:'leave', name:'ลาพักผ่อน', color:'#FFD27A', visible:true},
+      {key:'meeting', name:'ประชุม', color:'#69C08F', visible:true}
+    ];
+    saveCategories();
+  }
+
+  function saveCategories(){
+    localStorage.setItem('yearPlannerCategories', JSON.stringify(state.categories));
+    renderTypeSelect();
+    renderYear();
+    renderUpcoming();
+  }
+
+  function renderTypeSelect(){
+    const sel = $('#evtType');
+    if(!sel) return;
+    
+    sel.innerHTML = state.categories.map(c=>
+      `<option value="${c.key}" data-color="${c.color}">${c.name}</option>`
+    ).join('');
+    
+    sel.onchange = ()=>{
+      const opt = sel.options[sel.selectedIndex];
+      if(opt) {
+        const color = opt.dataset.color || state.colors[0];
+        $('#evtColor').value = color;
+        updateColorPicker(color);
+      }
+    };
+  }
+
+  // robust active dot toggle
+  function updateColorPicker(selectedColor) {
+    $$('.colorPick', colorRow).forEach(d => {
+      d.classList.toggle('active', (d.dataset.color||'').toLowerCase() === (selectedColor||'').toLowerCase());
+    });
+  }
+
+  function openCatDialog(){
+    catBody.innerHTML = '';
+    state.categories.forEach((c, idx) => addCatRow(c, idx));
+    catDlg.showModal();
+  }
+
+  function addCatRow(cat, idx){
+    const row = document.createElement('div');
+    row.className = 'catRow';
+    const defaultColor = cat?.color || state.colors[idx % state.colors.length];
+    
+    row.innerHTML = `
+      <input type="text" class="catName" placeholder="ชื่อหมวด" value="${cat?.name||''}">
+      <div class="catColor">
+        <span class="catSwatch" style="background:${defaultColor}"></span>
+        <select class="catColorSel">
+          ${state.colors.map(col=>
+            `<option value="${col}" ${col===defaultColor?'selected':''}>${col}</option>`
+          ).join('')}
+        </select>
+      </div>
+      <label style="display:flex; gap:6px; align-items:center; justify-content:center;">
+        <input type="checkbox" class="catVisible" ${cat?.visible!==false?'checked':''}>
+        แสดง
+      </label>
+      <button class="btn danger" type="button" title="ลบ">×</button>
+    `;
+    
+    catBody.appendChild(row);
+
+    const sw = row.querySelector('.catSwatch');
+    const sel = row.querySelector('.catColorSel');
+    
+    sel.onchange = () => { 
+      sw.style.background = sel.value; 
+      persistCategories();
+    };
+    
+    row.querySelector('.btn.danger').onclick = ()=>{
+      const i = Array.from(catBody.children).indexOf(row);
+      if(state.categories[i]) {
+        state.categories.splice(i, 1);
+        row.remove();
+        saveCategories();
+      }
+    };
+
+    const persistCategories = () => {
+      state.categories = Array.from(catBody.children).map((r, i) => {
+        const existingCat = state.categories[i];
+        return {
+          name: r.querySelector('.catName').value.trim() || 'หมวดใหม่',
+          color: r.querySelector('.catColorSel').value,
+          visible: r.querySelector('.catVisible').checked,
+          key: existingCat?.key || slug(r.querySelector('.catName').value.trim() || 'cat') + '_' + Math.random().toString(36).slice(2,4)
+        };
+      });
+      saveCategories();
+    };
+
+    row.querySelectorAll('input, select').forEach(el => {
+      el.addEventListener('change', persistCategories);
+      el.addEventListener('input', persistCategories);
+    });
+  }
+
+  function slug(s){ 
+    return s.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9\-]/g,''); 
+  }
+
+  $('#catBtn').onclick = openCatDialog;
+  $('#catAddBtn').onclick = ()=>{
+    addCatRow({
+      name:'', 
+      color:state.colors[state.categories.length % state.colors.length], 
+      visible:true
+    }, state.categories.length);
+  };
+  $('#catDoneBtn').onclick = ()=> catDlg.close();
+
+  function categoryByKey(key){ 
+    return state.categories.find(c => c.key === key); 
+  }
+  
+  function categoryVisible(key){ 
+    const c = categoryByKey(key); 
+    return !c || c.visible; 
+  }
+
+  // Header
+  function renderHeader(){
+    monthHeader.innerHTML = '';
+    const label = document.createElement('div');
+    label.className = 'mh-label';
+    label.textContent = state.year;
+    monthHeader.appendChild(label);
+
+    for(let i=0; i<state.cols; i++){
+      const c = document.createElement('div');
+      c.className = 'mh-cell' + (isWeekendIndex(i) ? ' weekend':'');
+      c.textContent = dayShort[i % 7];
+      monthHeader.appendChild(c);
+    }
+  }
+
+  // Events
+  function findEventsByDate(dateStr){
+    return state.events.filter(event => {
+      const start = new Date(event.dateFrom);
+      const end = new Date(event.dateTo);
+      const current = new Date(dateStr);
+      if (current < start || current > end) return false;
+      if (event.excludeWeekends && isWeekendDate(dateStr)) return false;
+      if (!categoryVisible(event.type)) return false;
+      return true;
+    });
+  }
+
+  function renderYear(){
+    renderHeader();
+    yearBody.innerHTML = '';
+    const todayStr = iso(new Date());
+
+    for(let m=0; m<12; m++){
+      const row = document.createElement('div');
+      row.className = 'yearRow';
+
+      const mLabel = document.createElement('div');
+      mLabel.className = 'monthLabel';
+      mLabel.textContent = monthNames[m];
+      row.appendChild(mLabel);
+
+      const dim = daysInMonth(state.year, m);
+      const offset = firstDayOffset(state.year, m);
+
+      for(let i=0; i<state.cols; i++){
+        const cell = document.createElement('div');
+        cell.className = 'dayCell' + (isWeekendIndex(i) ? ' weekend' : '');
+        const dayNum = i - offset + 1;
+
+        if(dayNum < 1 || dayNum > dim){
+          cell.classList.add('blank');
+          cell.setAttribute('aria-hidden','true');
+        } else {
+          const dateStr = `${state.year}-${pad(m+1)}-${pad(dayNum)}`;
+          cell.dataset.date = dateStr;
+          cell.textContent = dayNum;
+          if(dateStr === todayStr) cell.classList.add('today');
+
+          const evts = findEventsByDate(dateStr);
+          if(evts.length){
+            cell.classList.add('hasEvent');
+            const eventBar = document.createElement('div');
+            eventBar.className = 'eventBar';
+            // ใช้สีของอีเวนต์ก่อน แล้ว fallback เป็นสีหมวดหมู่
+            const cat = categoryByKey(evts[0].type);
+            eventBar.style.background = evts[0].color || (cat?.color) || '#69C08F';
+            eventBar.textContent = dayNum;
+            eventBar.title = evts.map(e=>e.title).join(' • ');
+            cell.appendChild(eventBar);
+            cell.style.color = 'transparent';
+            
+            cell.addEventListener('click', () => {
+              if (evts.length === 1) {
+                openDialog(evts[0]);
+              } else {
+                openDayDialog(dateStr); // เลือก/ลบหลายอีเวนต์
+              }
+            });
+          } else {
+            cell.addEventListener('click', () => openDialog({date:dateStr}));
+          }
+        }
+        row.appendChild(cell);
+      }
+      yearBody.appendChild(row);
+    }
+  }
+
+  // Event Modal
+  function renderColorChoices(selected){
+    colorRow.innerHTML = '';
+    state.colors.forEach(col=>{
+      const dot = document.createElement('button');
+      dot.type='button';
+      dot.className = 'colorPick' + ((selected||'').toLowerCase()===col.toLowerCase() ? ' active':'' );
+      dot.style.backgroundColor = col;
+      dot.dataset.color = col;
+      dot.addEventListener('click', ()=>{
+        $$('.colorPick', colorRow).forEach(d=>d.classList.remove('active'));
+        dot.classList.add('active');
+        $('#evtColor').value = col;
+      });
+      colorRow.appendChild(dot);
+    });
+  }
+
+  function openDialog(prefill){
+    $('#dlgTitle').textContent = prefill?.id ? 'แก้ไขอีเวนต์' : 'เพิ่มอีเวนต์';
+    $('#evtId').value = prefill?.id || '';
+
+    if (prefill?.date) {
+      $('#evtDateFrom').value = prefill.date;
+      $('#evtDateTo').value = prefill.date;
+    } else {
+      $('#evtDateFrom').value = prefill?.dateFrom || iso(new Date());
+      $('#evtDateTo').value = prefill?.dateTo || iso(new Date());
+    }
+
+    renderTypeSelect();
+    const defType = prefill?.type || (state.categories[0]?.key || 'holiday');
+    $('#evtType').value = defType;
+
+    $('#evtTitle').value = prefill?.title || '';
+    $('#evtNotes').value = prefill?.notes || '';
+    $('#evtExcludeWeekends').checked = prefill?.excludeWeekends || false;
+
+    const catColor = (categoryByKey(defType)?.color) || state.colors[0];
+    $('#evtColor').value = prefill?.color || catColor;
+    renderColorChoices($('#evtColor').value);
+    updateColorPicker($('#evtColor').value);
+
+    deleteBtn.style.display = prefill?.id ? '' : 'none';
+    deleteBtn.onclick = async ()=>{
+      if(!prefill?.id) return;
+      if(confirm('ลบอีเวนต์นี้?')){
+        await deleteEvent(prefill.id);
+        dlg.close(); 
+        refreshEvents();
+      }
+    };
+
+    dlg.showModal();
+  }
+
+  // Day list dialog for multiple events
+  function openDayDialog(dateStr){
+    dayDlgDate = dateStr;
+    const evts = findEventsByDate(dateStr);
+    $('#dayTitle').textContent = `รายการของวันที่ ${formatThai(dateStr)}`;
+    if(!evts.length){
+      dayList.innerHTML = '<div style="color:var(--muted)">— ไม่มีรายการ —</div>';
+    }else{
+      dayList.innerHTML = evts.map(e=>{
+        const cat = categoryByKey(e.type);
+        const clr = e.color || (cat?.color) || '#69C08F';
+        const range = (e.dateFrom===e.dateTo)? formatThai(e.dateFrom) : `${formatThai(e.dateFrom)} – ${formatThai(e.dateTo)}`;
+        return `
+          <div class="listItem">
+            <div class="listLeft">
+              <span class="sw" style="background:${clr}"></span>
+              <div>
+                <div style="font-weight:700">${e.title}</div>
+                <div style="font-size:12px; color:var(--muted)">${range}</div>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px">
+              <button class="btn small" data-act="edit" data-id="${e.id}">แก้ไข</button>
+              <button class="btn danger small" data-act="del" data-id="${e.id}">ลบ</button>
+            </div>
+          </div>`;
+      }).join('');
+      // bind actions
+      dayList.querySelectorAll('button[data-act="edit"]').forEach(b=>{
+        b.onclick = ()=>{
+          const id = b.dataset.id;
+          const evt = state.events.find(x=>x.id===id);
+          if(evt){ dayDlg.close(); openDialog(evt); }
+        };
+      });
+      dayList.querySelectorAll('button[data-act="del"]').forEach(b=>{
+        b.onclick = async ()=>{
+          const id = b.dataset.id;
+          if(confirm('ลบอีเวนต์นี้?')){
+            await deleteEvent(id);
+            refreshEvents();
+            openDayDialog(dateStr); // refresh list after deletion
+          }
+        };
+      });
+    }
+    $('#dayAddBtn').onclick = ()=>{ dayDlg.close(); openDialog({date: dateStr}); };
+    dayDlg.showModal();
+  }
+
+  form.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const data = {
+      id: $('#evtId').value || uuid(),
+      dateFrom: $('#evtDateFrom').value,
+      dateTo: $('#evtDateTo').value,
+      title: $('#evtTitle').value.trim(),
+      type: $('#evtType').value,
+      color: $('#evtColor').value || (categoryByKey($('#evtType').value)?.color) || state.colors[0],
+      notes: $('#evtNotes').value.trim(),
+      excludeWeekends: $('#evtExcludeWeekends').checked
+    };
+    if(!data.title) { alert('กรุณากรอกหัวข้อ'); return; }
+    if(new Date(data.dateFrom) > new Date(data.dateTo)){ alert('วันเริ่มต้นต้องไม่เกินวันสิ้นสุด'); return; }
+    await saveEvent(data);
+    dlg.close(); 
+    refreshEvents();
+  });
+
+  // Storage
+  function refreshEvents(){
+    const all = JSON.parse(localStorage.getItem('yearPlannerEvents')||'[]');
+    state.events = all.filter(e => (new Date(e.dateFrom)).getFullYear() === state.year);
+    renderYear();
+    renderUpcoming();
+  }
+
+  async function saveEvent(evt){
+    const all = JSON.parse(localStorage.getItem('yearPlannerEvents')||'[]');
+    const idx = all.findIndex(x=>x.id===evt.id);
+    if(idx>=0) { all[idx] = evt; } else { all.push(evt); }
+    localStorage.setItem('yearPlannerEvents', JSON.stringify(all));
+  }
+
+  async function deleteEvent(id){
+    const all = JSON.parse(localStorage.getItem('yearPlannerEvents')||'[]');
+    const filtered = all.filter(x => x.id !== id);
+    localStorage.setItem('yearPlannerEvents', JSON.stringify(filtered));
+  }
+
+  // Upcoming Events — คลิกเพื่อแก้ไข + ปุ่มลบ
+  function renderUpcoming(){
+    const box = document.getElementById('upcomingList');
+    if(!box) return;
+
+    const now = new Date(); now.setHours(0,0,0,0);
+    const list = state.events
+      .filter(e => new Date(e.dateTo) >= now && categoryVisible(e.type))
+      .sort((a,b)=> new Date(a.dateFrom) - new Date(b.dateFrom))
+      .slice(0,6);
+
+    if(!list.length){
+      box.innerHTML = '<div style="color:var(--muted)">— ไม่มีงานในช่วงใกล้นี้ —</div>';
+      return;
+    }
+
+    box.innerHTML = list.map(e=>{
+      const cat = categoryByKey(e.type);
+      const clr = e.color || (cat?.color) || '#69C08F';
+      const rng = (e.dateFrom===e.dateTo) ? 
+        formatThai(e.dateFrom) : 
+        `${formatThai(e.dateFrom)} – ${formatThai(e.dateTo)}`;
+      return `
+        <div class="up-item" data-id="${e.id}">
+          <div class="up-main">
+            <span class="up-dot" style="background:${clr}"></span>
+            <div class="up-meta">
+              <div class="up-title">${e.title}</div>
+              <div class="up-date">${rng}</div>
+            </div>
+          </div>
+          <div class="up-actions">
+            <button class="btn small" data-act="edit">แก้ไข</button>
+            <button class="btn danger small" data-act="del">ลบ</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    // bind actions
+    box.querySelectorAll('.up-item').forEach(row=>{
+      const id = row.dataset.id;
+      const evt = state.events.find(x=>x.id===id);
+      if(!evt) return;
+
+      // คลิกทั้งแถว -> เปิดแก้ไข (ยกเว้นคลิกที่ปุ่มภายใน)
+      row.addEventListener('click', (ev)=>{
+        if(ev.target.closest('[data-act]')) return;
+        openDialog(evt);
+      });
+
+      // ปุ่มแก้ไข
+      row.querySelector('[data-act="edit"]').addEventListener('click', (e)=>{
+        e.stopPropagation();
+        openDialog(evt);
+      });
+
+      // ปุ่มลบ
+      row.querySelector('[data-act="del"]').addEventListener('click', async (e)=>{
+        e.stopPropagation();
+        if(confirm('ลบอีเวนต์นี้?')){
+          await deleteEvent(id);
+          refreshEvents();
+        }
+      });
+    });
+  }
+
+  // Search (prefer event color)
+  document.getElementById('searchInput').addEventListener('input', e=>{
+    const q = e.target.value.trim().toLowerCase();
+    if(!q){ renderYear(); return; }
+
+    renderHeader();
+    yearBody.innerHTML = '';
+    const todayStr = iso(new Date());
+
+    for(let m=0; m<12; m++){
+      const row = document.createElement('div'); 
+      row.className = 'yearRow';
+      
+      const mLabel = document.createElement('div'); 
+      mLabel.className='monthLabel'; 
+      mLabel.textContent=monthNames[m];
+      row.appendChild(mLabel);
+
+      const dim = daysInMonth(state.year, m);
+      const offset = firstDayOffset(state.year, m);
+
+      for(let i=0;i<state.cols;i++){
+        const cell = document.createElement('div');
+        cell.className = 'dayCell' + (isWeekendIndex(i) ? ' weekend' : '');
+        const dayNum = i - offset + 1;
+        
+        if(dayNum < 1 || dayNum > dim){
+          cell.classList.add('blank');
+        } else {
+          const dateStr = `${state.year}-${pad(m+1)}-${pad(dayNum)}`;
+          cell.dataset.date = dateStr;
+          cell.textContent = dayNum;
+          if(dateStr === todayStr) cell.classList.add('today');
+
+          const evtsForDate = state.events.filter(event=>{
+            const current = new Date(dateStr);
+            const start = new Date(event.dateFrom);
+            const end = new Date(event.dateTo);
+            if(current<start || current>end) return false;
+            if(event.excludeWeekends && isWeekendDate(dateStr)) return false;
+            if(!categoryVisible(event.type)) return false;
+            const text = (event.title+' '+(event.notes||'')).toLowerCase();
+            return text.includes(q);
+          });
+
+          if(evtsForDate.length){
+            cell.classList.add('hasEvent');
+            const cat = categoryByKey(evtsForDate[0].type);
+            const eventBar = document.createElement('div');
+            eventBar.className = 'eventBar';
+            eventBar.style.background = evtsForDate[0].color || (cat?.color) || '#69C08F';
+            eventBar.textContent = dayNum;
+            eventBar.title = evtsForDate.map(e=>e.title).join(' • ');
+            cell.appendChild(eventBar);
+            cell.style.color = 'transparent';
+            cell.addEventListener('click', ()=> {
+              if (evtsForDate.length === 1) {
+                openDialog(evtsForDate[0]);
+              } else {
+                openDayDialog(dateStr);
+              }
+            });
+          } else {
+            cell.style.opacity = .3;
+            cell.addEventListener('click', ()=> openDialog({date:dateStr}));
+          }
+        }
+        row.appendChild(cell);
+      }
+      yearBody.appendChild(row);
+    }
+  });
+
+  // Navigation
+  document.getElementById('todayBtn').onclick = ()=>{ state.year = (new Date()).getFullYear(); yearInput.value = state.year; refreshEvents(); };
+  document.getElementById('prevBtn').onclick = ()=>{ state.year--; yearInput.value = state.year; refreshEvents(); };
+  document.getElementById('nextBtn').onclick = ()=>{ state.year++; yearInput.value = state.year; refreshEvents(); };
+  document.getElementById('addHolidayBtn').onclick = ()=> {
+    const today = new Date();
+    const dateStr = `${state.year}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+    openDialog({date: dateStr});
+  };
+  document.getElementById('yearInput').addEventListener('change', ()=>{
+    const newYear = parseInt(yearInput.value || state.year, 10);
+    if(newYear && newYear > 1900 && newYear < 2100) { state.year = newYear; refreshEvents(); }
+    else { yearInput.value = state.year; }
+  });
+
+  // Initialize
+  function init(){
+    yearInput.value = state.year;
+    loadCategories();
+    renderHeader();
+    renderYear();
+    refreshEvents();
+  }
+  
+  init();
+})();
+</script>
+</body>
+</html>
